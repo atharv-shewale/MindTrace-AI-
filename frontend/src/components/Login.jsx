@@ -121,7 +121,7 @@ const Login = ({ onLoginSuccess }) => {
           trimmedIdentifier.toLowerCase()
         ) && formData.password === HARDCODED_CREDENTIALS.password;
 
-      if (mode === 'login' && !err.response && isValidHardcoded) {
+      if (mode === 'login' && isValidHardcoded) {
         const fallbackToken = 'open-demo-local-token';
         login(HARDCODED_USER, fallbackToken);
         onLoginSuccess?.(HARDCODED_USER, fallbackToken);

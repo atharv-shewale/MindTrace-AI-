@@ -24,7 +24,7 @@ async def get_analytics_summary(
     db = get_database()
     
     # Optional: Seed mock data if requested and no data exists
-    if seed:
+    if seed and db is not None:
         existing_journals = await db.journal_entries.count_documents({"user_id": user_id})
         if existing_journals == 0:
             import random
@@ -47,16 +47,24 @@ async def get_analytics_summary(
     cutoff_date = datetime.utcnow() - timedelta(days=days)
     
     # 1. Fetch historical journal entries
-    journals = await db.journal_entries.find({
-        "user_id": user_id,
-        "created_at": {"$gt": cutoff_date}
-    }).sort("created_at", 1).to_list(None)
+    journals = (
+        await db.journal_entries.find({
+            "user_id": user_id,
+            "created_at": {"$gt": cutoff_date}
+        }).sort("created_at", 1).to_list(None)
+        if db is not None
+        else []
+    )
     
     # 2. Fetch realtime emotion events
-    events = await db.realtime_emotion_events.find({
-        "user_id": user_id,
-        "timestamp": {"$gt": cutoff_date}
-    }).to_list(None)
+    events = (
+        await db.realtime_emotion_events.find({
+            "user_id": user_id,
+            "timestamp": {"$gt": cutoff_date}
+        }).to_list(None)
+        if db is not None
+        else []
+    )
     
     # 3. Calculate daily wellness index
     daily_scores = defaultdict(list)
@@ -120,7 +128,11 @@ async def get_analytics_summary(
     hangouts = results[2] if not isinstance(results[2], Exception) else ["A quiet park."]
     
     # 6. Calculate Streak
-    all_journals = await db.journal_entries.find({"user_id": user_id}, {"created_at": 1}).sort("created_at", -1).to_list(None)
+    all_journals = (
+        await db.journal_entries.find({"user_id": user_id}, {"created_at": 1}).sort("created_at", -1).to_list(None)
+        if db is not None
+        else []
+    )
     streak = 0
     if all_journals:
         current_date = datetime.utcnow().date()
@@ -150,7 +162,7 @@ async def get_analytics_summary(
         "insight": insight,
         "suggestions": suggestions,
         "decompression_hangouts": hangouts,
-        "background_tracking_enabled": user.get("background_tracking_enabled", False),
+        "background_tracking_enabled": user.get("background_tracking_enabled", False) if user else False,
         "streak": streak
     }
 @router.post("/report/generate")
