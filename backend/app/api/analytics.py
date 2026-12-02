@@ -104,8 +104,8 @@ async def get_analytics_summary(
     
     # Fetch user profile for interests
     from bson import ObjectId
-    user = await db.users.find_one({"_id": ObjectId(user_id)})
-    interests = user.get("interests", [])
+    user = await db.users.find_one({"_id": ObjectId(user_id)}) if db is not None else None
+    interests = user.get("interests", []) if user else []
 
     import asyncio
     insight_task = groq_service.get_daily_quote(context=f"wellness index {current_wellness}% and dominant emotion {dominant_emotion}")

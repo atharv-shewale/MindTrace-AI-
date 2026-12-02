@@ -16,7 +16,8 @@ class AuthSignupRequest(BaseModel):
 
 
 class AuthLoginRequest(BaseModel):
-    email: str
+    email: Optional[str] = None
+    username: Optional[str] = None
     password: str
 
 

@@ -27,11 +27,11 @@ async def get_recommended_interventions(
     db = get_database()
     
     # Get user onboarding data
-    user = await db.users.find_one({"_id": ObjectId(user_id)})
+    user = await db.users.find_one({"_id": ObjectId(user_id)}) if db is not None else None
     user_data = {
-        "interests": user.get("interests", []),
-        "age": user.get("age"),
-        "gender": user.get("gender")
+        "interests": user.get("interests", []) if user else [],
+        "age": user.get("age") if user else None,
+        "gender": user.get("gender") if user else None
     }
     
     # Get current escalation pattern

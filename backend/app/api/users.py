@@ -3,6 +3,7 @@ from typing import Optional, List
 from datetime import datetime
 from app.core.security import get_current_user
 from app.core.database import get_database
+from app.api.auth import DEMO_USER_ID, DEMO_USER
 from bson import ObjectId
 from pydantic import BaseModel
 from app.utils.mock_data import seed_mock_data
@@ -74,9 +75,11 @@ async def get_user_profile(
     user_id = current_user["sub"]
     db = get_database()
     
-    user = await db.users.find_one({"_id": ObjectId(user_id)})
+    user = await db.users.find_one({"_id": ObjectId(user_id)}) if db is not None else None
     
     if not user:
+        if user_id == DEMO_USER_ID:
+            return DEMO_USER
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="User not found"
@@ -133,12 +136,22 @@ async def update_user_profile(
     if profile_data.report_frequency is not None:
         updates["report_frequency"] = profile_data.report_frequency
     
+    if db is None:
+        if user_id == DEMO_USER_ID:
+            return {**DEMO_USER, **{k: v for k, v in updates.items() if k != "updated_at"}}
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Database connection is not available."
+        )
+
     result = await db.users.update_one(
         {"_id": ObjectId(user_id)},
         {"$set": updates}
     )
     
     if result.matched_count == 0:
+        if user_id == DEMO_USER_ID:
+            return {**DEMO_USER, **{k: v for k, v in updates.items() if k != "updated_at"}}
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="User not found"

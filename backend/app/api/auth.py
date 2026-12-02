@@ -1,14 +1,39 @@
 from fastapi import APIRouter, HTTPException, status, Depends
-from datetime import timedelta, datetime
+from datetime import datetime
 from app.schemas.models import AuthSignupRequest, AuthLoginRequest
-from app.core.security import hash_password, create_access_token, verify_password, get_current_user
+from app.core.security import hash_password, create_access_token, get_current_user
 from app.core.database import get_database
-from bson import ObjectId
 import logging
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+# Hardcoded open demo credentials (no database lookup required)
+DEMO_USER_ID = "000000000000000000000001"
+DEMO_EMAIL = "demo@mindtrace.com"
+DEMO_USERNAME = "demo"
+DEMO_PASSWORD = "DemoPass123!"
+
+DEMO_USER = {
+    "id": DEMO_USER_ID,
+    "email": DEMO_EMAIL,
+    "username": DEMO_USERNAME,
+    "name": "Demo User",
+    "full_name": "Demo User",
+    "avatar_url": None,
+    "theme_preference": "dark",
+    "wellness_score": 75.0,
+    "created_at": "2026-01-01T00:00:00",
+    "updated_at": "2026-01-01T00:00:00",
+    "guardian_email": "guardian@mindtrace.com",
+    "age": 25,
+    "gender": "other",
+    "interests": ["Mindfulness", "Music", "Nature"],
+    "background_tracking_enabled": False,
+    "report_frequency": "daily",
+    "report_enabled": True,
+}
 
 
 def _serialize_user(user: dict) -> dict:
@@ -97,39 +122,24 @@ async def signup(user_data: AuthSignupRequest):
 
 @router.post("/login")
 async def login(credentials: AuthLoginRequest):
-    """Login user"""
-    db = get_database()
-    if db is None:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Database connection is not available. Please check your internet connection or database configuration."
-        )
-    
-    try:
-        user = await db.users.find_one({"email": credentials.email})
-    except Exception as e:
-        logger.error(f"Database query failed: {e}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Database query failed. System may be overloaded."
-        )
+    """Open hardcoded login without hitting the database for credentials."""
+    identifier = (credentials.email or credentials.username or "").strip().lower()
 
-    if not user or not verify_password(credentials.password, user["hashed_password"]):
+    if identifier not in {DEMO_EMAIL, DEMO_USERNAME} or credentials.password != DEMO_PASSWORD:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid credentials"
+            detail=f"Invalid credentials. Use {DEMO_EMAIL} (or {DEMO_USERNAME}) / {DEMO_PASSWORD}",
         )
-    
-    # Create access token
+
     access_token = create_access_token(
-        data={"sub": str(user["_id"]), "email": credentials.email}
+        data={"sub": DEMO_USER_ID, "email": DEMO_EMAIL}
     )
-    
+
     return {
         "access_token": access_token,
         "token_type": "bearer",
-        "user_id": str(user["_id"]),
-        "user": _serialize_user(user)
+        "user_id": DEMO_USER_ID,
+        "user": DEMO_USER,
     }
 
 
@@ -144,6 +154,3 @@ async def refresh_token(current_user: dict = Depends(get_current_user)):
         "access_token": access_token,
         "token_type": "bearer"
     }
-
-
-from datetime import datetime
